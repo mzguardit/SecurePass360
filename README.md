@@ -14,7 +14,7 @@
 
 ## Overview
 
-**SecurePass360 Pro** is a Windows password manager engineered by **Vincenzo Chieppa (SoftEdition / MZGuard)** specifically to defend against modern **infostealer malware** (such as RedLine, Raccoon, Lumma, and browser credential dumpers). Unlike browser-resident password managers that leave secrets exposed in predictable SQLite databases or unprotected memory, SecurePass360 Pro isolates credentials inside an encrypted desktop vault.
+**SecurePass360 Pro** is a Windows password manager, specifically to defend against modern **infostealer malware** (such as RedLine, Raccoon, Lumma, and browser credential dumpers). Unlike browser-resident password managers that leave secrets exposed in predictable SQLite databases or unprotected memory, SecurePass360 Pro isolates credentials inside an encrypted desktop vault.
 
 ---
 
