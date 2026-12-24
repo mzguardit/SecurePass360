@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export default function TitleBar() {
+export default function TitleBar({ unlocked = false }: { unlocked?: boolean }) {
   const [showMenu, setShowMenu] = useState(false);
   const [showLicense, setShowLicense] = useState(false);
   const [isPro, setIsPro] = useState(false);
@@ -68,7 +68,7 @@ export default function TitleBar() {
             variant="ghost" 
             size="sm" 
             onClick={handleLaunchChrome}
-            className="h-6 px-2 text-[10px] gap-1.5 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 hover:text-blue-300 border border-blue-500/20 no-drag"
+            className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
         >
             <Chrome className="w-3 h-3" />
             Launch Secure Browser
@@ -76,15 +76,15 @@ export default function TitleBar() {
       </div>
       
       <div className="flex items-center gap-1 no-drag relative">
-        <Button 
+        {unlocked && (<Button 
             variant="ghost" 
             size="sm" 
             onClick={handleLock}
-            className="h-6 px-2 text-[10px] gap-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 border border-red-500/20 mr-2"
+            className="mr-2 h-7 gap-1.5 rounded-lg border border-slate-700 bg-slate-800/60 px-3 text-xs font-medium text-slate-200 hover:bg-slate-700 hover:text-white"
         >
             <Lock className="w-3 h-3" />
             Lock Vault
-        </Button>
+        </Button>)}
 
         {/* Help Menu */}
         <div className="relative">

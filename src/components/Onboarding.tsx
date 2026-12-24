@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Shield, Lock, CheckCircle2, Key, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
+import { AuthScreen, Btn, field } from '@/components/kit';
 import { useToast } from '@/components/ui/use-toast';
 
 export default function Onboarding({ onComplete }: { onComplete: () => void }) {
@@ -66,90 +64,23 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
   };
 
   if (backupKey) {
-      return (
-        <div className="auth-shell h-screen flex items-center justify-center p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-          <Card className="w-full max-w-md bg-slate-900/50 border-slate-800 backdrop-blur-xl">
-            <CardHeader className="text-center">
-              <div className="mx-auto w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center mb-4">
-                <Key className="w-8 h-8 text-green-500" />
-              </div>
-              <CardTitle className="text-2xl font-bold text-white">Recovery Key</CardTitle>
-              <CardDescription className="text-slate-400">
-                Save this key in a safe place. It is the ONLY way to recover your vault if you lose your password.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="p-4 bg-slate-950 rounded-lg border border-slate-800 break-all font-mono text-center text-lg text-green-400">
-                  {backupKey}
-              </div>
-              <Button variant="outline" className="w-full border-slate-700 text-slate-300 hover:bg-slate-800" onClick={copyToClipboard}>
-                  <Copy className="w-4 h-4 mr-2" /> Copy to Clipboard
-              </Button>
-            </CardContent>
-            <CardFooter>
-                <Button className="w-full bg-green-600 hover:bg-green-700 text-white" onClick={onComplete}>
-                    I have saved my key
-                </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      );
+    return (
+      <AuthScreen title="Save your recovery key" text="It is the only way back in if you forget your master password. Keep it on paper or on another device.">
+        <p className="select-all break-all rounded-xl border border-slate-700 bg-slate-950 p-4 font-mono text-[15px] leading-relaxed text-emerald-300">{backupKey}</p>
+        <Btn className="mt-4 h-11 w-full" onClick={copyToClipboard}><Copy className="h-4 w-4" />Copy</Btn>
+        <Btn primary className="mt-2 h-12 w-full text-[15px]" onClick={onComplete}>I have saved it</Btn>
+      </AuthScreen>
+    );
   }
 
   return (
-    <div className="auth-shell h-screen flex items-center justify-center p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-      <Card className="w-full max-w-md bg-slate-900/50 border-slate-800 backdrop-blur-xl">
-        <CardHeader className="text-center">
-          <div className="mx-auto w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mb-4">
-            <Shield className="w-8 h-8 text-blue-500" />
-          </div>
-          <CardTitle className="text-2xl font-bold text-white">Welcome to SecurePass360</CardTitle>
-          <CardDescription className="text-slate-400">
-            Let's secure your vault with a master password.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-300">Master Password</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-              <Input
-                type="password"
-                placeholder="Enter a strong password"
-                className="pl-9 bg-slate-950 border-slate-800 text-white"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-300">Confirm Password</label>
-            <div className="relative">
-              <CheckCircle2 className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-              <Input
-                type="password"
-                placeholder="Confirm your password"
-                className="pl-9 bg-slate-950 border-slate-800 text-white"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
-          </div>
-          
-          <div className="pt-4">
-            <Button 
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-              onClick={handleSetPassword}
-              disabled={isLoading || !password || !confirmPassword}
-            >
-              {isLoading ? "Securing Vault..." : "Create Master Password"}
-            </Button>
-            <p className="text-xs text-center text-slate-500 mt-4">
-              Important: If you lose this password, your data cannot be recovered without the backup key.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthScreen title="Create your master password" text="One password protects all the others. Make it long and use it nowhere else.">
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleSetPassword(); }}>
+        <label className="block text-[13px] font-medium text-slate-300">Master password<input autoFocus type="password" className={`${field} mt-1.5 h-12`} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label className="block text-[13px] font-medium text-slate-300">Repeat it<input type="password" className={`${field} mt-1.5 h-12`} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} /></label>
+        <Btn primary type="submit" className="h-12 w-full text-[15px]" disabled={isLoading || !password || !confirmPassword}>{isLoading ? 'Encrypting…' : 'Create vault'}</Btn>
+        <p className="text-center text-[13px] text-slate-400">At least 8 characters.</p>
+      </form>
+    </AuthScreen>
   );
 }

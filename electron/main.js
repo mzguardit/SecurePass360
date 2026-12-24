@@ -12,6 +12,7 @@ import vaultService from './services/vault.js';
 import configService from './services/config.js';
 import backupService from './services/backupService.js';
 import { registerSecretHandlers } from './services/secrets.js';
+import { registerSiteHandlers } from './services/sites.js';
 
 // -----------------------------------------------------------------------------
 // SECURITY: Anti-Recording & Anti-Screen Capture
@@ -74,6 +75,7 @@ function migrateVerifier() {
   }
 }
 
+const sites = registerSiteHandlers(vaultService);
 const secrets = registerSecretHandlers(password => {
   const config = configService.getAll();
   if (!config.masterPasswordHash) return true;
@@ -86,6 +88,7 @@ function lockIfProtected() {
   if (!configService.getAll().masterPasswordHash || vaultService.isLocked) return;
   vaultService.lock();
   secrets.forget();
+  sites.forget();
   mainWindow?.webContents.send('vault-locked');
 }
 
@@ -332,6 +335,7 @@ ipcMain.handle('unlock-vault', async (event, password) => {
 ipcMain.handle('lock-vault', async () => {
     const result = vaultService.lock();
   secrets.forget();
+  sites.forget();
     mainWindow.webContents.send('vault-locked');
     return result;
 });
@@ -365,10 +369,6 @@ ipcMain.handle('disable-protection', async () => {
 });
 
 // Vault Handlers
-ipcMain.handle('get-all-passwords', async () => {
-  return vaultService.getAllPasswords();
-});
-
 ipcMain.handle('import-passwords', async () => {
   try {
     // Check protection status first

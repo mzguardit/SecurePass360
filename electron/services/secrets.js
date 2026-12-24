@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import vaultService from './vault.js';
 import configService from './config.js';
 import { pairingKey } from './pairing.js';
+import { describeSite } from './sites.js';
 
 const FIELDS = ['password', 'cardNumber', 'cvv', 'note', 'seedPhrase'];
 const GRACE_MS = 60_000;
@@ -30,11 +31,20 @@ export function maskMatches(text, query) {
   return out.map((c, i) => (visible.has(i) || /\s/.test(c) ? c : '•')).join('');
 }
 
-function strength(p) {
-  if (!p) return 0;
-  let s = Math.min(p.length, 16) * 4;
-  for (const r of [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/]) if (r.test(p)) s += 9;
-  return Math.min(100, s);
+// Same scale as the extension popup
+function strengthLevel(p) {
+  const met = [p.length >= 8, /[A-Z]/.test(p), /[0-9]/.test(p), /[^A-Za-z0-9]/.test(p)].filter(Boolean).length;
+  return met < 2 ? 'weak' : met < 4 ? 'medium' : 'strong';
+}
+
+const sha1 = value => crypto.createHash('sha1').update(value).digest('hex').toUpperCase();
+
+// Have I Been Pwned: only the 5-character hash prefix is sent, never the password
+async function breachCount(hash) {
+  const res = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, { headers: { 'Add-Padding': 'true' } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const line = (await res.text()).split('\n').find(l => l.startsWith(hash.slice(5)));
+  return line ? Number(line.split(':')[1]) : 0;
 }
 
 export function registerSecretHandlers(verifyPassword) {
@@ -47,12 +57,13 @@ export function registerSecretHandlers(verifyPassword) {
       const secret = type === 'login' ? plain(e, 'password') || '' : '';
       const digest = secret && crypto.createHash('sha256').update(secret).digest('hex');
       if (digest) uses.set(digest, (uses.get(digest) || 0) + 1);
-      const host = String(e.url || '').replace(/^\w+:\/\//, '').replace(/^www\./, '').split('/')[0];
+      const site = describeSite(e.url);
       const last4 = type === 'card' ? (plain(e, 'cardNumber') || '').slice(-4) : '';
-      const title = { login: host, card: e.cardHolder, address: e.fullName, note: e.name, crypto: e.walletName }[type];
+      const title = { login: site.title, card: e.cardHolder, address: e.fullName, note: e.name, crypto: e.walletName }[type];
       const subtitle = { login: e.username, card: last4 && `•••• ${last4}`, address: e.city, note: 'Protected content', crypto: e.network }[type];
       return { id: e.id, type, title: title || { card: 'Card', address: 'Address', note: 'Secure Note', crypto: 'Wallet' }[type] || 'Untitled',
-        subtitle: subtitle || '', updatedAt: e.updatedAt || e.createdAt || null, strength: secret ? strength(secret) : null, digest };
+        subtitle: subtitle || '', updatedAt: e.updatedAt || e.createdAt || null, level: secret ? strengthLevel(secret) : null, leaked: type === 'login' && !!e.isLeaked,
+        leakCount: e.leakCount || 0, host: type === 'login' ? site.host : '', site: type === 'login' ? site.kind : '', digest };
     });
     return rows.map(({ digest, ...r }) => ({ ...r, reused: !!digest && uses.get(digest) > 1 }));
   });
@@ -106,20 +117,46 @@ export function registerSecretHandlers(verifyPassword) {
     return { ok: true };
   });
 
-  // Have I Been Pwned: only the 5-character hash prefix is sent, never the password
   ipcMain.handle('check-leak', async (event, id) => {
     const entry = find(id);
     const secret = entry && plain(entry, 'password');
     if (!secret) return { error: 'No password' };
-    const hash = crypto.createHash('sha1').update(secret).digest('hex').toUpperCase();
     try {
-      const res = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, { headers: { 'Add-Padding': 'true' } });
-      if (!res.ok) throw new Error();
-      const line = (await res.text()).split('\n').find(l => l.startsWith(hash.slice(5)));
-      return { count: line ? Number(line.split(':')[1]) : 0 };
+      const count = await breachCount(sha1(secret));
+      vaultService.setLeaks({ [id]: count });
+      return { count };
     } catch {
       return { error: 'Check failed: verify your connection.' };
     }
+  });
+
+  let scanning = false;
+  ipcMain.handle('scan-vault', async (event) => {
+    if (scanning) return { error: 'A scan is already running.' };
+    if (vaultService.isLocked) return { error: 'Vault locked' };
+    const idsByHash = new Map();
+    for (const e of vaultService.loadVault()) {
+      const secret = (e.type || 'login') === 'login' && plain(e, 'password');
+      if (secret) { const h = sha1(secret); idsByHash.set(h, [...(idsByHash.get(h) || []), e.id]); }
+    }
+    scanning = true;
+    const queue = [...idsByHash.keys()];
+    const total = queue.length;
+    const results = {};
+    let done = 0;
+    let failed = 0;
+    const worker = async () => {
+      for (let hash; (hash = queue.pop()) && !vaultService.isLocked;) {
+        try { const count = await breachCount(hash); idsByHash.get(hash).forEach(id => { results[id] = count; }); } catch { failed++; }
+        if (!event.sender.isDestroyed()) event.sender.send('scan-progress', { done: ++done, total });
+      }
+    };
+    try { await Promise.all(Array.from({ length: 6 }, worker)); } finally { scanning = false; }
+    if (vaultService.isLocked) return { error: 'The vault was locked during the scan.' };
+    if (total && failed === total) return { error: 'Scan failed: verify your connection.' };
+    vaultService.setLeaks(results);
+    configService.saveConfig({ lastVaultScan: Date.now() });
+    return { checked: total - failed, failed, leaked: Object.values(results).filter(Boolean).length };
   });
 
   ipcMain.handle('copy-pairing-code', () => {

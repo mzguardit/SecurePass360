@@ -315,6 +315,21 @@ class VaultService {
     }
   }
 
+  // Breach results are written in one save and do not touch the entry dates
+  setLeaks(counts) {
+    let changed = false;
+    for (const entry of this.loadVault()) {
+      if (!(entry.id in counts)) continue;
+      const count = counts[entry.id];
+      if (!!entry.isLeaked === count > 0 && (entry.leakCount || 0) === count) continue;
+      entry.isLeaked = count > 0;
+      entry.leakCount = count;
+      changed = true;
+    }
+    if (changed) this.saveVault();
+    return changed;
+  }
+
   updatePassword(id, data) {
     const vault = this.loadVault();
     const index = vault.findIndex(p => p.id === id);
@@ -322,7 +337,11 @@ class VaultService {
     if (index === -1) return false;
     
     const entry = vault[index];
-    
+    // A new password starts clean: the old breach result no longer applies
+    if (data.password !== undefined && entry.password && this.decrypt(entry.password) !== data.password) {
+      data = { ...data, isLeaked: false, leakCount: 0 };
+    }
+
     // Update fields
     Object.keys(data).forEach(key => {
         if (key === 'password' || key === 'cardNumber' || key === 'cvv' || key === 'note' || key === 'seedPhrase') {

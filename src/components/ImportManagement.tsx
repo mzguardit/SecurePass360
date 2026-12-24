@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { FileText, Upload, CheckCircle, AlertCircle, ArrowRight, Lock, ShieldCheck, Cloud, Download, RefreshCw, Link, Calendar, Clock, History, Folder, HardDrive } from 'lucide-react';
+import { FileSpreadsheet, FolderOpen, HardDrive, RefreshCw, RotateCcw, Merge, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Btn, Hero, Page, Panel, SettingRow, field } from '@/components/kit';
+import { ago } from '@/lib/vault';
 import { useToast } from '@/components/ui/use-toast';
-import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -16,19 +15,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
 export default function ImportManagement() {
   const { toast } = useToast();
   const [isImporting, setIsImporting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [vaultStatus, setVaultStatus] = useState<{isLocked: boolean, hasMasterPassword: boolean} | null>(null);
+  const [, setVaultStatus] = useState<{isLocked: boolean, hasMasterPassword: boolean} | null>(null);
   const [backupStatus, setBackupStatus] = useState<{path: string, schedule: string, history: any[], lastBackup: string | null}>({path: '', schedule: 'off', history: [], lastBackup: null});
   
   // Master Password Setup State
@@ -36,13 +27,11 @@ export default function ImportManagement() {
   const [newMasterPassword, setNewMasterPassword] = useState('');
   const [confirmMasterPassword, setConfirmMasterPassword] = useState('');
   const [backupKey, setBackupKey] = useState<string | null>(null);
-  const [isPro, setIsPro] = useState(false);
-  const [passwordCount, setPasswordCount] = useState(0);
+  const [confirmRestore, setConfirmRestore] = useState(false);
 
   useEffect(() => {
     checkVaultStatus();
     checkBackupStatus();
-    checkProStatus();
 
     // Listen for backup completion
     // @ts-ignore
@@ -52,8 +41,7 @@ export default function ImportManagement() {
             if (data.success) {
                 toast({
                     title: "Backup Successful",
-                    description: `Backup saved to: ${data.path}`,
-                    className: "bg-green-500/10 border-green-500/20 text-green-400"
+                    description: `Backup saved to: ${data.path}`
                 });
                 checkBackupStatus();
             } else {
@@ -90,29 +78,7 @@ export default function ImportManagement() {
     }
   };
 
-  const checkProStatus = async () => {
-    try {
-      // @ts-ignore
-      const config = await window.electronAPI.getConfig();
-      if (config && config.isPro) setIsPro(true);
-      
-      // @ts-ignore
-      const passwords = await window.electronAPI.getAllPasswords();
-      if (passwords) setPasswordCount(passwords.length);
-    } catch (e) {
-      console.error("Failed to check pro status", e);
-    }
-  };
-
   const handleCsvImport = async () => {
-    if (!isPro && passwordCount >= 100) {
-        toast({
-            title: "Limit Reached",
-            description: "Free version is limited to 100 items. Please upgrade to Pro to import items.",
-            variant: "destructive"
-        });
-        return;
-    }
 
     try {
       // @ts-ignore
@@ -127,22 +93,9 @@ export default function ImportManagement() {
       const config = await window.electronAPI.getConfig();
 
       if (result.success) {
-        if (!config.isPro && result.count > 100) {
-             toast({
-                title: "Import Successful (Limit Reached)",
-                description: `Imported ${result.count} passwords. Free version manages first 100. Upgrade to Pro to unlock all.`,
-                className: "bg-amber-500/10 border-amber-500/20 text-amber-400"
-             });
-        } else {
-            toast({
-              title: "Import Successful",
-              description: `Successfully imported ${result.count} passwords to your vault.`,
-              className: "bg-green-500/10 border-green-500/20 text-green-400"
-            });
-        }
-        
+        toast({ title: 'Import complete', description: `${result.count} passwords added to your vault. Now delete the CSV file: it is not encrypted.` });
+
         checkVaultStatus();
-        checkProStatus();
         // Check if Master Password is set
         if (!config.masterPasswordHash) {
             setShowMasterPasswordModal(true);
@@ -169,8 +122,7 @@ export default function ImportManagement() {
       if (result.success) {
         toast({
           title: "Backup Created",
-          description: `Vault backup saved to: ${result.path}`,
-          className: "bg-green-500/10 border-green-500/20 text-green-400"
+          description: `Vault backup saved to: ${result.path}`
         });
         return result.path;
       } else if (!result.canceled) {
@@ -193,14 +145,6 @@ export default function ImportManagement() {
   const [pendingAction, setPendingAction] = useState<'merge' | 'restore' | null>(null);
 
   const handleMergeBackup = async (path?: string, password?: string) => {
-    if (!isPro && passwordCount >= 100) {
-        toast({
-            title: "Limit Reached",
-            description: "Free version is limited to 100 items. Please upgrade to Pro to merge backups.",
-            variant: "destructive"
-        });
-        return;
-    }
     try {
       // @ts-ignore
       const result = await window.electronAPI.mergeBackup({ path, password });
@@ -208,11 +152,9 @@ export default function ImportManagement() {
       if (result.success) {
         toast({
           title: "Merge Successful",
-          description: `Successfully merged ${result.count} passwords from backup.`,
-          className: "bg-green-500/10 border-green-500/20 text-green-400"
+          description: `Successfully merged ${result.count} passwords from backup.`
         });
         checkVaultStatus();
-        checkProStatus();
         setBackupPassword(''); // Clear password
         setPendingAction(null);
       } else if (result.error === 'PASSWORD_MISMATCH') {
@@ -250,8 +192,7 @@ export default function ImportManagement() {
       if (result.success) {
         toast({
           title: "Restore Successful",
-          description: "Your vault has been restored from backup. Please restart the application.",
-          className: "bg-green-500/10 border-green-500/20 text-green-400"
+          description: "Your vault has been restored from backup. Please restart the application."
         });
         setBackupPassword('');
         setPendingAction(null);
@@ -348,268 +289,66 @@ export default function ImportManagement() {
       }
   };
 
+  const history: any[] = backupStatus.history || [];
+
   return (
-    <div className="space-y-6 h-full flex flex-col overflow-y-auto p-1">
-      <div>
-        <h2 className="text-3xl font-bold mb-2 text-white">Data Management</h2>
-        <p className="text-slate-400">Import, export, and backup your secure vault</p>
-      </div>
-
-      {/* Vault Status Card */}
-      <Card className="bg-slate-900/40 border-slate-800/60 backdrop-blur-xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-500" />
-            Vault Status
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-white">
-                Container Status: <span className="text-emerald-400">Protected</span>
-              </p>
-              <p className="text-xs text-slate-400">
-                Your data is encrypted using <span className="text-slate-300 font-mono">AES-256-GCM</span> encryption.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-               {vaultStatus?.hasMasterPassword ? (
-                 <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs border border-emerald-500/20 flex items-center gap-1">
-                   <Lock className="w-3 h-3" /> Master Password Set
-                 </span>
-               ) : (
-                 <span className="px-3 py-1 rounded-full bg-yellow-500/10 text-yellow-400 text-xs border border-yellow-500/20 flex items-center gap-1">
-                   <AlertCircle className="w-3 h-3" /> No Master Password
-                 </span>
-               )}
+    <Page title="Import & Backup" text="Bring passwords in, and keep a safe copy of your vault">
+      <Hero className="p-8">
+        <div className="flex flex-wrap items-center gap-8">
+          <span className="flex h-[92px] w-[92px] shrink-0 items-center justify-center rounded-[24px] bg-blue-500/20 text-blue-400"><HardDrive className="h-11 w-11" strokeWidth={1.6} /></span>
+          <div className="min-w-[280px] flex-1">
+            <h3 className="display text-[25px] font-semibold leading-tight text-white">{backupStatus.lastBackup ? `Last backup: ${ago(backupStatus.lastBackup).toLowerCase()}` : 'You have no backup yet'}</h3>
+            <p className="mt-2 max-w-[460px] text-[15px] leading-relaxed text-slate-300">Backups are encrypted with your master password. Keep one on another drive in case this computer fails.</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Btn primary onClick={handlePerformBackup}><Save className="h-4 w-4" />Back up now</Btn>
+              <Btn onClick={() => handleExportBackup().catch(() => {})}><FolderOpen className="h-4 w-4" />Save a copy elsewhere</Btn>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </Hero>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* CSV Import Card */}
-        <Card className="bg-slate-900/40 border-slate-800/60 backdrop-blur-xl overflow-hidden relative group">
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-          
-          <CardHeader>
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center mb-4 text-blue-400">
-              <FileText className="w-6 h-6" />
-            </div>
-            <CardTitle className="text-xl">CSV File Import</CardTitle>
-            <CardDescription>Import passwords from a standard CSV file</CardDescription>
-          </CardHeader>
-          
-          <CardContent className="space-y-6">
-            <div 
-              className={cn(
-                "border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer",
-                dragActive 
-                  ? "border-blue-500 bg-blue-500/5" 
-                  : "border-slate-700 hover:border-slate-600 hover:bg-slate-800/30"
-              )}
-              onClick={handleCsvImport}
-              onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragActive(false);
-                handleCsvImport(); // In a real app we'd handle the file object directly
-              }}
-            >
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center">
-                  <Upload className="w-6 h-6 text-slate-400" />
-                </div>
-                <div className="space-y-1">
-                  <p className="font-medium text-slate-200">Click to select file</p>
-                  <p className="text-xs text-slate-500">or drag and drop CSV here</p>
-                </div>
-              </div>
-            </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Import from a browser or password manager" text="Export a CSV file there, then choose it here.">
+          <button onClick={handleCsvImport} disabled={isImporting}
+            onDragOver={(e) => { e.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => { e.preventDefault(); setDragActive(false); handleCsvImport(); }}
+            className={cn('flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-9 transition-colors', dragActive ? 'border-blue-500 bg-blue-500/10' : 'border-slate-700 hover:border-slate-500 hover:bg-slate-800/30')}>
+            {isImporting ? <RefreshCw className="h-9 w-9 animate-spin text-blue-400" /> : <FileSpreadsheet className="h-9 w-9 text-blue-400" strokeWidth={1.6} />}
+            <span className="mt-1 text-[15px] font-medium text-white">{isImporting ? 'Importing…' : 'Choose a CSV file'}</span>
+            <span className="text-[13px] text-slate-400">Chrome, Edge, Firefox, LastPass, 1Password</span>
+          </button>
+          <p className="mt-4 flex gap-2.5 text-[13px] leading-relaxed text-slate-300"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />A CSV file is readable by anyone. Delete it as soon as the import is done.</p>
+        </Panel>
 
-            <div className="space-y-3">
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Supported Formats</p>
-              <div className="grid grid-cols-2 gap-2">
-                {['Google Chrome', 'Firefox', 'LastPass', '1Password'].map((browser) => (
-                  <div key={browser} className="flex items-center gap-2 p-2 rounded-lg bg-slate-950/50 border border-slate-800/50">
-                    <CheckCircle className="w-3 h-3 text-emerald-500" />
-                    <span className="text-xs text-slate-300">{browser}</span>
-                  </div>
+        <Panel title="Automatic backup">
+          <SettingRow title="How often" text="Runs while the app is open">
+            <select aria-label="Backup schedule" className={cn(field, 'w-32')} value={backupStatus.schedule || 'off'} onChange={(e) => handleScheduleChange(e.target.value)}>
+              {['off', 'daily', 'weekly', 'monthly'].map((v) => <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}</option>)}
+            </select>
+          </SettingRow>
+          <SettingRow title="Folder" text={<span className="block max-w-[260px] truncate" title={backupStatus.path}>{backupStatus.path || 'Default folder'}</span>}>
+            <Btn onClick={handleSetBackupPath}>Change</Btn>
+          </SettingRow>
+          {history.length > 0 && (
+            <div className="border-t border-slate-800 pt-4">
+              <p className="mb-2 text-sm font-medium text-slate-100">Recent copies</p>
+              <ul className="max-h-36 space-y-0.5 overflow-y-auto">
+                {history.map((b) => (
+                  <li key={b.name} className="flex items-center gap-2.5 py-1 text-[13px]"><ShieldCheck className="h-4 w-4 text-emerald-400" /><span className="flex-1 text-slate-200">{new Date(b.date).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</span><span className="tabular-nums text-slate-500">{(b.size / 1024).toFixed(0)} KB</span></li>
                 ))}
-              </div>
+              </ul>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Backup & Restore Card */}
-        <Card className="bg-slate-900/40 border-slate-800/60 backdrop-blur-xl overflow-hidden relative group">
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-          
-          <CardHeader>
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center mb-4 text-emerald-400">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <CardTitle className="text-xl">Backup & Restore</CardTitle>
-            <CardDescription>Securely backup your encrypted vault</CardDescription>
-          </CardHeader>
-          
-          <CardContent className="space-y-6">
-            <div className="space-y-4">
-              <div className="p-4 rounded-lg bg-slate-950/50 border border-slate-800/50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
-                      <Download className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Manual Export</p>
-                      <p className="text-xs text-slate-400">Save encrypted vault file</p>
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={handleExportBackup}>
-                    Export
-                  </Button>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-lg bg-slate-950/50 border border-slate-800/50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-purple-500/10 text-purple-400">
-                      <RefreshCw className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Restore Backup</p>
-                      <p className="text-xs text-slate-400">Restore from file</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => handleMergeBackup()} className="text-xs" title="Add data from backup to current vault">
-                        Merge
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => handleRestoreBackup()} className="text-xs" title="Overwrite vault with backup">
-                        Restore
-                      </Button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-lg bg-slate-950/50 border border-slate-800/50 space-y-3">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-orange-500/10 text-orange-400">
-                      <HardDrive className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">Local Backup Scheduler</p>
-                      <p className="text-xs text-slate-400">
-                        {backupStatus.lastBackup 
-                              ? `Last backup: ${new Date(backupStatus.lastBackup).toLocaleDateString()} ${new Date(backupStatus.lastBackup).toLocaleTimeString()}` 
-                              : "No backups yet"}
-                      </p>
-                    </div>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={handlePerformBackup}>
-                      Backup Now
-                  </Button>
-                </div>
-
-                <div className="space-y-3 pt-2 border-t border-slate-800/50">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs text-slate-400">
-                            <Folder className="w-3 h-3" />
-                            <span className="truncate max-w-[150px]" title={backupStatus.path}>{backupStatus.path || 'Default Folder'}</span>
-                        </div>
-                        <Button variant="ghost" size="sm" className="h-6 text-[10px]" onClick={handleSetBackupPath}>
-                            Change Folder
-                        </Button>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs text-slate-400">
-                            <Clock className="w-3 h-3" />
-                            <span>Auto-Backup Schedule</span>
-                        </div>
-                        <Select value={backupStatus.schedule} onValueChange={handleScheduleChange}>
-                            <SelectTrigger className="w-[100px] h-7 text-xs bg-slate-900 border-slate-800">
-                                <SelectValue placeholder="Select" />
-                            </SelectTrigger>
-                            <SelectContent className="bg-slate-900 border-slate-800">
-                                <SelectItem value="off">Off</SelectItem>
-                                <SelectItem value="daily">Daily</SelectItem>
-                                <SelectItem value="weekly">Weekly</SelectItem>
-                                <SelectItem value="monthly">Monthly</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    {backupStatus.history && backupStatus.history.length > 0 && (
-                        <div className="space-y-2 pt-2">
-                            <div className="flex items-center gap-2 text-xs text-slate-400">
-                                <History className="w-3 h-3" />
-                                <span>Recent Backups</span>
-                            </div>
-                            <div className="space-y-1 max-h-32 overflow-y-auto pr-1 custom-scrollbar">
-                                {backupStatus.history.map((backup: any) => (
-                                    <div key={backup.name} className="flex items-center justify-between p-2 rounded bg-slate-900/50 text-xs">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                            <span className="text-slate-300">{new Date(backup.date).toLocaleDateString()}</span>
-                                        </div>
-                                        <span className="text-slate-500">{(backup.size / 1024).toFixed(1)} KB</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          )}
+        </Panel>
       </div>
 
-      {/* Instructions Card */}
-      <Card className="bg-slate-900/40 border-slate-800/60 backdrop-blur-xl">
-        <CardHeader>
-          <CardTitle className="text-lg">Import Instructions</CardTitle>
-          <CardDescription>How to prepare your data for import</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-6">
-            <div className="flex gap-4">
-              <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 text-sm font-bold text-slate-400">1</div>
-              <div className="space-y-1">
-                <h4 className="font-medium text-slate-200">Export your passwords</h4>
-                <p className="text-sm text-slate-400">Open your current password manager or browser and look for the "Export" option in settings.</p>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 text-sm font-bold text-slate-400">2</div>
-              <div className="space-y-1">
-                <h4 className="font-medium text-slate-200">Select CSV format</h4>
-                <p className="text-sm text-slate-400">Ensure you choose "CSV" as the file format. We automatically detect the column structure.</p>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 text-sm font-bold text-slate-400">3</div>
-              <div className="space-y-1">
-                <h4 className="font-medium text-slate-200">Import to Vault</h4>
-                <p className="text-sm text-slate-400">Upload the file here. We'll encrypt and store your passwords locally.</p>
-              </div>
-            </div>
-            
-            <div className="mt-6 p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20 flex gap-3">
-              <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0" />
-              <p className="text-sm text-yellow-200/80">
-                <span className="font-medium text-yellow-500">Security Note:</span> Delete the unencrypted CSV file from your computer immediately after importing to ensure your passwords remain secure.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <Panel title="Recover from a backup file">
+        <SettingRow title="Merge into this vault" text="Adds what is missing and keeps everything you have now."><Btn onClick={() => handleMergeBackup()}><Merge className="h-4 w-4" />Merge</Btn></SettingRow>
+        <SettingRow title="Replace this vault" text={confirmRestore ? 'Your current items will be replaced. A copy stays in the vault history.' : 'Goes back to exactly what the backup contains.'}>
+          {confirmRestore ? <span className="flex gap-2"><Btn danger onClick={() => { setConfirmRestore(false); handleRestoreBackup(); }}>Choose file and replace</Btn><Btn onClick={() => setConfirmRestore(false)}>Cancel</Btn></span>
+            : <Btn onClick={() => setConfirmRestore(true)}><RotateCcw className="h-4 w-4" />Replace</Btn>}
+        </SettingRow>
+      </Panel>
 
       <AlertDialog open={showMasterPasswordModal} onOpenChange={setShowMasterPasswordModal}>
         <AlertDialogContent className="bg-slate-900 border-slate-800 text-white">
@@ -708,6 +447,6 @@ export default function ImportManagement() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Page>
   );
 }

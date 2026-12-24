@@ -4,9 +4,9 @@
 
 <p align="center">A local-first password manager for Windows, with a companion Chrome extension.<br>Your vault stays on your computer. Every feature is free.</p>
 
-![SecurePass360 dashboard](docs/SECUREPASS360.png)
+![SecurePass360 dashboard](docs/screenshot.png)
 
-<sub>Screenshot from an earlier release; the current interface differs.</sub>
+<sub>Shown with sample data.</sub>
 
 ## Highlights
 
@@ -21,7 +21,7 @@
 - The key is never written to disk
 - Master password required to reveal or copy secrets; clipboard cleared after 30 seconds
 - Auto-lock on inactivity, screen lock and suspend
-- Per-entry check against Have I Been Pwned: only the first 5 characters of the password hash are sent
+- Whole-vault and per-entry checks against Have I Been Pwned: only the first 5 characters of the password hash are sent
 
 **Browser**
 - Chrome extension paired with a one-time code, talking to the app over an encrypted channel on `127.0.0.1`
@@ -30,7 +30,7 @@
 - Optional protection of saved-password files for Chrome, Edge, Brave, Firefox and Opera
 
 **Interface**
-- Five themes: Graphite, OLED Black, Midnight, Forest and Sand
+- Five themes: Midnight, Graphite, OLED Black, Forest and Sand
 
 ## Install
 

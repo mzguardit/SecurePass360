@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Settings as SettingsIcon, Shield, Bell, Info, Key, Save, Monitor, Volume2, Mail, Lock, ShieldCheck, RefreshCw, Download } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { History as HistoryIcon, Info, KeyRound, Palette, Puzzle, RefreshCw, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import Appearance from '@/components/Appearance';
+import Appearance, { AutoLock, Extension } from '@/components/Appearance';
+import { Logo } from '@/components/Logo';
+import { Btn, Hero, Page, Panel, SettingRow, field } from '@/components/kit';
 import History from '@/components/History';
-import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/components/ui/use-toast';
 import {
   AlertDialog,
@@ -19,6 +18,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+const SECTIONS = [
+  { id: 'security', label: 'Security', icon: KeyRound }, { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'extension', label: 'Extension', icon: Puzzle }, { id: 'history', label: 'Vault history', icon: HistoryIcon },
+  { id: 'general', label: 'General', icon: SlidersHorizontal }, { id: 'about', label: 'About', icon: Info },
+];
 
 interface SettingsState {
   startWithWindows: boolean;
@@ -60,21 +65,13 @@ export default function SettingsPanel() {
   
   const [settings, setSettings] = useState<SettingsState>(DEFAULT_SETTINGS);
 
-  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'>('idle');
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'available' | 'error'>('idle');
   const [updateInfo, setUpdateInfo] = useState<any>(null);
-  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [section, setSection] = useState('security');
 
   useEffect(() => {
     loadSettings();
     
-    // Listen for update progress
-    // @ts-ignore
-    if (window.electronAPI?.onUpdateProgress) {
-        // @ts-ignore
-        window.electronAPI.onUpdateProgress((progress) => {
-            setDownloadProgress(progress);
-        });
-    }
   }, []);
 
   const checkForUpdates = async () => {
@@ -94,25 +91,7 @@ export default function SettingsPanel() {
           }
       } catch (error) {
           setUpdateStatus('error');
-          console.error(error);
-      }
-  };
-
-  const startDownload = async () => {
-      if (!updateInfo?.downloadUrl) return;
-      setUpdateStatus('downloading');
-      setDownloadProgress(0);
-      try {
-          // @ts-ignore
-          await window.electronAPI.downloadUpdate(updateInfo.downloadUrl);
-          setUpdateStatus('ready');
-      } catch (error) {
-          setUpdateStatus('error');
-          toast({
-              title: "Download Failed",
-              description: "Could not download update.",
-              variant: "destructive"
-          });
+          toast({ title: 'Could not check for updates', variant: 'destructive' });
       }
   };
 
@@ -227,308 +206,66 @@ export default function SettingsPanel() {
     }
   };
 
+  const toggle = (key: keyof SettingsState, title: string, text: string) => (
+    <SettingRow title={title} text={text}><Switch aria-label={title} checked={!!settings[key]} onCheckedChange={(on) => updateSetting(key, on)} /></SettingRow>
+  );
+
   return (
-    <div className="h-full overflow-y-auto bg-slate-950 text-slate-100 p-8 space-y-8">
-      
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-white">Settings</h1>
-        <p className="text-slate-400">Configure application preferences and security</p>
-      </div>
-
-      <div className="grid gap-8 w-full">
-
-        
-        {/* Security Settings */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
-                <Key className="w-5 h-5" />
-              </div>
-              <div>
-                <CardTitle className="text-lg font-medium text-white">Security Settings</CardTitle>
-                <CardDescription>Manage your master password and vault security</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 p-4 rounded-lg bg-slate-950/50 border border-slate-800/50">
-              <div className="space-y-2">
-                <Label htmlFor="new-password">New Master Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <Input 
-                    id="new-password"
-                    type="password" 
-                    placeholder="Enter new password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="pl-10 bg-slate-900 border-slate-800 focus:border-blue-500"
-                  />
+    <Page title="Settings" text="Security, appearance and how the app behaves">
+      <div className="flex items-start gap-6">
+        <nav aria-label="Settings sections" className="sticky top-0 w-44 shrink-0 space-y-1 xl:w-52">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button key={id} onClick={() => setSection(id)} className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left text-sm font-medium transition-colors ${section === id ? 'nav-active' : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'}`}>
+              <Icon className="h-[18px] w-[18px]" />{label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0 flex-1 space-y-5">
+          {section === 'security' && (
+            <>
+              <Panel title="Master password" text="It unlocks your vault and encrypts everything in it.">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <label className="text-[13px] font-medium text-slate-300">New password<input type="password" className={`${field} mt-1.5`} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
+                  <label className="text-[13px] font-medium text-slate-300">Repeat it<input type="password" className={`${field} mt-1.5`} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} /></label>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <Input 
-                    id="confirm-password"
-                    type="password" 
-                    placeholder="Confirm new password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="pl-10 bg-slate-900 border-slate-800 focus:border-blue-500"
-                  />
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[13px] text-slate-400">You will get a new recovery key to keep.</p>
+                  <Btn primary disabled={!newPassword || !confirmPassword} onClick={handlePasswordChangeClick}>Change password</Btn>
                 </div>
+              </Panel>
+              <Panel title="Protection">
+                <AutoLock />
+                {toggle('antiScreenshot', 'Block screenshots', 'Hides this window from screen capture and recording')}
+                {toggle('autoCheckVault', 'Daily breach scan', 'Checks your passwords once a day after you unlock')}
+                {toggle('autoEnableProtection', 'Lock browser files at startup', 'Turns browser protection on when the app starts')}
+              </Panel>
+            </>
+          )}
+          {section === 'appearance' && <Appearance />}
+          {section === 'extension' && <Extension />}
+          {section === 'history' && <History />}
+          {section === 'general' && (
+            <Panel title="General">
+              {toggle('startWithWindows', 'Start with Windows', 'Opens the app when you sign in')}
+              {toggle('minimizeToTray', 'Keep running in the tray', 'Closing the window leaves the app available to the extension')}
+              {toggle('desktopNotifications', 'Desktop notifications', 'Shows security alerts on your desktop')}
+              {toggle('autoUpdate', 'Check for updates', 'Installing is always up to you')}
+            </Panel>
+          )}
+          {section === 'about' && (
+            <Hero className="p-8">
+              <Logo className="h-16 w-16" />
+              <h3 className="display mt-5 text-[27px] font-semibold text-white">SecurePass360</h3>
+              <p className="mt-1 text-[15px] text-slate-300">Version {updateInfo?.currentVersion || '2.0.9'}. Free for noncommercial use.</p>
+              {updateStatus === 'available' && <p className="mt-4 text-sm text-white">Version {updateInfo?.version} is available. {updateInfo?.notes}</p>}
+              <div className="mt-6 flex flex-wrap gap-2">
+                {updateStatus === 'available' ? <Btn primary onClick={() => window.electronAPI.openExternal('https://mzguard.com')}>Get the update</Btn>
+                  : <Btn primary disabled={updateStatus === 'checking'} onClick={checkForUpdates}><RefreshCw className={`h-4 w-4 ${updateStatus === 'checking' ? 'animate-spin' : ''}`} />{updateStatus === 'checking' ? 'Checking…' : 'Check for updates'}</Btn>}
+                <Btn onClick={() => window.electronAPI.openExternal('https://mzguard.com')}>mzguard.com</Btn>
               </div>
-              <Button onClick={handlePasswordChangeClick} className="w-full bg-blue-600 hover:bg-blue-500">
-                Update Master Password
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Update Settings */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
-                <RefreshCw className="w-5 h-5" />
-              </div>
-              <div>
-                <CardTitle className="text-lg font-medium text-white">Updates</CardTitle>
-                <CardDescription>Check for application updates</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label className="text-base text-slate-200">Auto-Update</Label>
-                <p className="text-sm text-slate-500">Automatically download and install updates</p>
-              </div>
-              <Switch 
-                checked={settings.autoUpdate}
-                onCheckedChange={(c) => updateSetting('autoUpdate', c)}
-              />
-            </div>
-            
-            <div className="bg-slate-950/50 rounded-lg p-4 border border-slate-800/50">
-                <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-slate-300">Current Version</span>
-                    <span className="text-sm font-mono text-slate-400">v{updateInfo?.currentVersion || '1.0.0'}</span>
-                </div>
-                
-                {updateStatus === 'available' && (
-                    <div className="mt-4 space-y-4">
-                        <div className="bg-blue-500/10 border border-blue-500/20 rounded p-3">
-                            <p className="text-sm font-bold text-blue-400 mb-1">New Version Available: v{updateInfo.version}</p>
-                            <p className="text-xs text-slate-400">{updateInfo.notes}</p>
-                        </div>
-                        <Button onClick={startDownload} className="w-full bg-blue-600 hover:bg-blue-500">
-                            <Download className="mr-2 h-4 w-4" />
-                            Download & Install
-                        </Button>
-                    </div>
-                )}
-
-                {updateStatus === 'downloading' && (
-                    <div className="mt-4 space-y-2">
-                        <div className="flex justify-between text-xs text-slate-400">
-                            <span>Downloading update...</span>
-                            <span>{downloadProgress}%</span>
-                        </div>
-                        <Progress value={downloadProgress} className="h-2" />
-                    </div>
-                )}
-
-                {updateStatus === 'ready' && (
-                    <div className="mt-4">
-                        <Button className="w-full bg-green-600 hover:bg-green-500" disabled>
-                            Update Ready to Install
-                        </Button>
-                        <p className="text-xs text-center text-slate-500 mt-2">Installer will launch shortly...</p>
-                    </div>
-                )}
-
-                {updateStatus === 'idle' || updateStatus === 'checking' || updateStatus === 'error' ? (
-                    <Button 
-                        variant="outline" 
-                        onClick={checkForUpdates} 
-                        disabled={updateStatus === 'checking'}
-                        className="w-full mt-2 border-slate-700 hover:bg-slate-800"
-                    >
-                        {updateStatus === 'checking' ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                        {updateStatus === 'checking' ? 'Checking...' : 'Check for Updates'}
-                    </Button>
-                ) : null}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* General Settings */}
-        <Appearance />
-
-        <History />
-
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-slate-800 text-slate-400">
-                <SettingsIcon className="w-5 h-5" />
-              </div>
-              <div>
-                <CardTitle className="text-lg font-medium text-white">General Settings</CardTitle>
-                <CardDescription>Application behavior and startup options</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label className="text-base text-slate-200">Start with Windows</Label>
-                <p className="text-sm text-slate-500">Launch application automatically when you sign in</p>
-              </div>
-              <Switch 
-                checked={settings.startWithWindows}
-                onCheckedChange={(c) => updateSetting('startWithWindows', c)}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label className="text-base text-slate-200">Minimize to Tray</Label>
-                <p className="text-sm text-slate-500">Keep running in the background when window is closed</p>
-              </div>
-              <Switch 
-                checked={settings.minimizeToTray}
-                onCheckedChange={(c) => updateSetting('minimizeToTray', c)}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Protection Settings */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                <Shield className="w-5 h-5" />
-              </div>
-              <div>
-                <CardTitle className="text-lg font-medium text-white">Protection Settings</CardTitle>
-                <CardDescription>Configure real-time security features</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label className="text-base text-slate-200">Auto-Enable Protection</Label>
-                <p className="text-sm text-slate-500">Start protection engine automatically</p>
-              </div>
-              <Switch 
-                checked={settings.autoEnableProtection}
-                onCheckedChange={(c) => updateSetting('autoEnableProtection', c)}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                    <Label className="text-base text-slate-200">Anti-Screenshot Protection</Label>
-                    {!settings.isPro && <Lock className="w-3 h-3 text-amber-500" />}
-                </div>
-                <p className="text-sm text-slate-500">Prevent screen capture and recording</p>
-              </div>
-              {settings.isPro ? (
-                  <Switch 
-                    checked={settings.antiScreenshot}
-                    onCheckedChange={(c) => updateSetting('antiScreenshot', c)}
-                  />
-              ) : (
-                  <div className="flex items-center gap-2">
-                      <span className="text-xs text-amber-500 font-medium">PRO ONLY</span>
-                      <Switch disabled checked={false} />
-                  </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                    <Label className="text-base text-slate-200">Auto-Check Vault</Label>
-                    {!settings.isPro && <Lock className="w-3 h-3 text-amber-500" />}
-                </div>
-                <p className="text-sm text-slate-500">Check passwords against data breaches (k-anonymity)</p>
-              </div>
-              {settings.isPro ? (
-                  <Switch 
-                    checked={settings.autoCheckVault}
-                    onCheckedChange={(c) => updateSetting('autoCheckVault', c)}
-                  />
-              ) : (
-                  <div className="flex items-center gap-2">
-                      <span className="text-xs text-amber-500 font-medium">PRO ONLY</span>
-                      <Switch disabled checked={false} />
-                  </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Notifications */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-purple-500/10 text-purple-400">
-                <Bell className="w-5 h-5" />
-              </div>
-              <div>
-                <CardTitle className="text-lg font-medium text-white">Notifications</CardTitle>
-                <CardDescription>Customize how you receive alerts</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Monitor className="w-4 h-4 text-slate-500" />
-                <div className="space-y-0.5">
-                  <Label className="text-base text-slate-200">Desktop Notifications</Label>
-                  <p className="text-sm text-slate-500">Show alerts on your desktop</p>
-                </div>
-              </div>
-              <Switch 
-                checked={settings.desktopNotifications}
-                onCheckedChange={(c) => updateSetting('desktopNotifications', c)}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* About */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-slate-800 text-slate-400">
-                <Info className="w-5 h-5" />
-              </div>
-              <div>
-                <CardTitle className="text-lg font-medium text-white">About</CardTitle>
-                <CardDescription>Version information</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-between items-center p-4 rounded-lg bg-slate-950/50 border border-slate-800/50">
-              <div>
-                <p className="font-medium text-white">SecurePass360</p>
-                <p className="text-xs text-slate-500">Version 2.0.9</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
+            </Hero>
+          )}
+        </div>
       </div>
 
       {/* Password Confirmation Modal */}
@@ -589,6 +326,6 @@ export default function SettingsPanel() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Page>
   );
 }

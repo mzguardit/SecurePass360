@@ -1,6 +1,6 @@
+import { History as HistoryIcon } from 'lucide-react';
+import { Btn, Panel } from '@/components/kit';
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 
 interface Version { name: string; date: number; count: number | null }
@@ -24,34 +24,26 @@ export default function History() {
   };
 
   return (
-    <Card className="bg-slate-900 border-slate-800">
-      <CardHeader>
-        <CardTitle className="text-lg font-medium text-white">Vault history</CardTitle>
-        <CardDescription>
-          A copy is saved before every change. When you restore, the current state is kept in history too.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {versions.length === 0 && <p className="text-sm text-slate-400">No saved versions yet.</p>}
-        <ul className="max-h-72 overflow-y-auto divide-y divide-slate-800">
-          {versions.map(v => (
-            <li key={v.name} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="text-slate-200">{new Date(v.date).toLocaleString('en-US')}</span>
-              <span className="flex-1 text-slate-400">
-                {v.count === null ? 'encrypted with a previous password' : `${v.count} items`}
+    <Panel title="Vault history" text="A copy is saved before every change. Restoring keeps the current state here too.">
+      {versions.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No saved versions yet.</p>}
+      <ul className="divide-y divide-slate-800">
+        {versions.map((v, i) => {
+          const previous = versions[i - 1]?.count;
+          const change = v.count !== null && previous != null ? v.count - previous : 0;
+          return (
+            <li key={v.name} className="flex items-center gap-4 py-3">
+              <HistoryIcon className="h-[18px] w-[18px] shrink-0 text-slate-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-white">{new Date(v.date).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                <span className="block text-xs text-slate-400">{v.count === null ? 'Encrypted with a previous password' : `${v.count} items${change ? ` (${change > 0 ? '+' : ''}${change})` : ''}`}</span>
               </span>
-              {v.count !== null && (pending === v.name ? (
-                <span className="flex gap-2">
-                  <Button size="sm" onClick={() => restore(v.name)}>Confirm</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setPending(null)}>Cancel</Button>
-                </span>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => setPending(v.name)}>Restore</Button>
-              ))}
+              {v.count !== null && (pending === v.name
+                ? <span className="flex gap-2"><Btn primary onClick={() => restore(v.name)}>Restore this version</Btn><Btn onClick={() => setPending(null)}>Cancel</Btn></span>
+                : <Btn onClick={() => setPending(v.name)}>Restore</Btn>)}
             </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+          );
+        })}
+      </ul>
+    </Panel>
   );
 }

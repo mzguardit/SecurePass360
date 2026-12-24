@@ -264,8 +264,8 @@ class PasswordProtector {
         success: status.isProtected,
         results,
         message: status.isProtected 
-          ? '✅ File crittografati - Browser chiusi automaticamente' 
-          : 'Alcuni file non possono essere protetti. Esegui come Amministratore.'
+          ? 'Password files encrypted. Open browsers were closed.' 
+          : 'Some files could not be protected. Run the app as administrator.'
       };
     } catch (err) {
       return {
@@ -294,7 +294,7 @@ class PasswordProtector {
       return {
         success: true,
         results,
-        message: 'Protezione disattivata con successo'
+        message: 'Protection turned off.'
       };
     } catch (err) {
       return {

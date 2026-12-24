@@ -18,7 +18,9 @@ declare global {
       addPassword: (data: { url: string; username: string; password: string }) => Promise<{ success: boolean; error?: string }>;
       updatePassword: (id: string, data: { url?: string; username?: string; password?: string }) => Promise<{ success: boolean; error?: string }>;
       deletePassword: (id: string) => Promise<{ success: boolean; error?: string }>;
-      setMasterPassword: (password: string) => Promise<{ success: boolean; backupKey?: string; error?: string }>;
+      verifyMasterPassword: (password: string) => Promise<boolean>;
+  verifyMasterPassword: (password: string) => Promise<boolean>;
+  setMasterPassword: (password: string) => Promise<{ success: boolean; backupKey?: string; error?: string }>;
       minimizeWindow: () => void;
       maximizeWindow: () => void;
       closeWindow: () => void;

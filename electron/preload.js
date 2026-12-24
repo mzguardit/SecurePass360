@@ -10,7 +10,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   disableProtection: () => ipcRenderer.invoke('disable-protection'),
   
   // Vault
-  getAllPasswords: () => ipcRenderer.invoke('get-all-passwords'),
   importPasswords: () => ipcRenderer.invoke('import-passwords'),
   selectImportFile: () => ipcRenderer.invoke('select-import-file'),
   importCsvFile: (filePath) => ipcRenderer.invoke('import-csv-file', filePath),
@@ -31,6 +30,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   reauth: (password) => ipcRenderer.invoke('reauth', password),
   checkLeak: (id) => ipcRenderer.invoke('check-leak', id),
   copyPairingCode: () => ipcRenderer.invoke('copy-pairing-code'),
+  scanVault: () => ipcRenderer.invoke('scan-vault'),
+  onScanProgress: (callback) => {
+    const listener = (event, progress) => callback(progress);
+    ipcRenderer.on('scan-progress', listener);
+    return () => ipcRenderer.removeListener('scan-progress', listener);
+  },
+  getSiteIcons: () => ipcRenderer.invoke('site-icons'),
+  getBrowserIcons: () => ipcRenderer.invoke('browser-icons'),
   searchNotes: (query) => ipcRenderer.invoke('search-notes', query),
   getVaultStatus: () => ipcRenderer.invoke('get-vault-status'),
   exportBackup: () => ipcRenderer.invoke('export-backup'),

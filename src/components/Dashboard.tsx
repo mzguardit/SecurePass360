@@ -1,451 +1,193 @@
-import { useEffect, useState } from 'react';
-import { Shield, AlertTriangle, CheckCircle2, Key, Lock, Plus, Import, RefreshCw, FileText, CreditCard, MapPin, Search, BarChart3, Mail, User, Globe, Copy } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, AreaChart, Area, Legend } from 'recharts';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { useToast } from "@/components/ui/use-toast";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CheckCircle2, ChevronRight, Clock, CreditCard, KeyRound, MapPin, Plus, ScanSearch, ShieldCheck, StickyNote, HardDrive, Wallet, Wand2 } from 'lucide-react';
+import { Btn, Hero, Page, Panel, SiteIcon, Tag } from '@/components/kit';
+import Generator from '@/components/Generator';
+import { ISSUES, ago, analyse, api, hasIssue, type Issue, type Navigate, type Row } from '@/lib/vault';
 
-export default function Dashboard({ onNavigate }: { onNavigate: (tab: string, action?: 'add') => void }) {
-  const [protectionStatus, setProtectionStatus] = useState<any>(null);
-  const [vaultStats, setVaultStats] = useState<any>({ total: 0, leaked: 0, weak: 0, strong: 0, medium: 0, logins: 0, cards: 0, addresses: 0, notes: 0 });
-  const [loading, setLoading] = useState(true);
-  const [isPro, setIsPro] = useState(false);
-  const [showUpgradeDialog, setShowUpgradeDialog] = useState(false);
-  const [showGenerator, setShowGenerator] = useState(false);
-  const [scanHistory, setScanHistory] = useState<any[]>([]);
+const LEVELS = [
+  { key: 'strong', label: 'Strong', color: '#2fc48d' }, { key: 'medium', label: 'Fair', color: '#5b8def' },
+  { key: 'weak', label: 'Weak', color: ISSUES.weak.color }, { key: 'leaked', label: 'Leaked', color: ISSUES.leaked.color },
+] as const;
 
-  useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const loadData = async () => {
-    try {
-      const [protection, passwords, config] = await Promise.all([
-        window.electronAPI.getProtectionStatus(),
-        // @ts-ignore
-        window.electronAPI.getAllPasswords(),
-        // @ts-ignore
-        window.electronAPI.getConfig()
-      ]);
-      setProtectionStatus(protection);
-      if (config && config.isPro) setIsPro(true);
-      if (config && config.scanHistory) setScanHistory(config.scanHistory);
-      
-      let leaked = 0, weak = 0, medium = 0, strong = 0;
-      let logins = 0, cards = 0, addresses = 0, notes = 0;
-
-      passwords.forEach((p: any) => {
-          const type = p.type || 'login';
-          if (type === 'login') {
-              logins++;
-              
-              if (p.isLeaked) {
-                  leaked++;
-                  return; // Don't count as weak/medium/strong if leaked
-              }
-
-              const pass = p.password || '';
-              let score = 0;
-              if (pass.length >= 8) score += 1;
-              if (/[A-Z]/.test(pass)) score += 1;
-              if (/[0-9]/.test(pass)) score += 1;
-              if (/[^A-Za-z0-9]/.test(pass)) score += 1;
-
-              if (score < 2) weak++;
-              else if (score < 4) medium++;
-              else strong++;
-          } else if (type === 'card') cards++;
-          else if (type === 'address') addresses++;
-          else if (type === 'note') notes++;
-      });
-
-      setVaultStats({
-        total: passwords.length,
-        leaked, weak, medium, strong,
-        logins, cards, addresses, notes
-      });
-      setLoading(false);
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-      setLoading(false);
-    }
-  };
-
-  if (loading) {
-    return <div className="flex items-center justify-center h-full">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
-    </div>;
-  }
-
-  const isProtected = protectionStatus?.isProtected;
-  const securityScore = vaultStats.logins > 0 
-    ? Math.round(((vaultStats.strong * 100) + (vaultStats.medium * 60) + (vaultStats.weak * 30)) / vaultStats.logins)
-    : 100;
-
-  const strengthData = [
-    { name: 'Leaked', value: vaultStats.leaked, color: '#ef4444' },
-    { name: 'Weak', value: vaultStats.weak, color: '#f97316' },
-    { name: 'Medium', value: vaultStats.medium, color: '#eab308' },
-    { name: 'Strong', value: vaultStats.strong, color: '#10b981' },
-  ];
-
-  // Prepare data for Breach Intelligence Graph
-  const breachHistoryData = (scanHistory.length > 0 ? scanHistory : (vaultStats.leaked > 0 ? Array.from({ length: 7 }).map((_, i) => ({
-      date: new Date(Date.now() - (6 - i) * 86400000).getTime(),
-      leakedPasswords: 0,
-      leakedEmails: 0,
-      leakedUsernames: 0,
-      leakedDomains: 0
-  })) : [])).slice(-14).map((item: any) => ({
-      date: new Date(item.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-      passwords: item.leakedPasswords || 0,
-      emails: item.leakedEmails || 0,
-      usernames: item.leakedUsernames || 0,
-      domains: item.leakedDomains || 0,
-      vaultLeaks: vaultStats.leaked
-  }));
-
+function Gauge({ score }: { score: number }) {
+  const color = score >= 80 ? '#2fc48d' : score >= 50 ? '#e9b949' : '#f4525f';
+  const marks = 48;
   return (
-    <div className="space-y-6 p-6 animate-in fade-in duration-500 h-full overflow-y-auto">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight text-white">Dashboard</h2>
-          <p className="text-slate-400 mt-1">Overview of your digital security</p>
-        </div>
-        <Button onClick={() => onNavigate('vault', 'add')} className="bg-blue-600 hover:bg-blue-700">
-          <Plus className="w-4 h-4 mr-2" /> Add Item
-        </Button>
+    <div className="relative h-[196px] w-[196px] shrink-0" role="img" aria-label={`Security score ${score} out of 100`}>
+      <svg viewBox="0 0 200 200" className="h-full w-full">
+        {Array.from({ length: marks }, (_, i) => {
+          const on = i < Math.round((score / 100) * marks);
+          return <line key={i} x1="100" y1="8" x2="100" y2={on ? 27 : 23} strokeWidth="4.6" strokeLinecap="round" stroke={on ? color : undefined}
+            className={on ? undefined : 'stroke-slate-700'} transform={`rotate(${-135 + (i * 270) / (marks - 1)} 100 100)`} />;
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pt-1">
+        <span className="display text-[60px] font-bold leading-none tabular-nums text-white">{score}</span>
+        <span className="mt-1.5 text-xs text-slate-400">of 100</span>
       </div>
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-400">Security Score</CardTitle>
-            <Shield className={`h-4 w-4 ${securityScore >= 80 ? 'text-green-500' : securityScore >= 50 ? 'text-yellow-500' : 'text-red-500'}`} />
-          </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold ${securityScore >= 80 ? 'text-green-500' : securityScore >= 50 ? 'text-yellow-500' : 'text-red-500'}`}>
-              {securityScore}/100
-            </div>
-            <p className="text-xs text-slate-500 mt-1">Based on password strength & leaks</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-400">Total Items</CardTitle>
-            <Key className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-white">{vaultStats.total}</div>
-            <div className="flex gap-2 mt-1">
-                <span className="text-xs text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">{vaultStats.logins} Logins</span>
-                <span className="text-xs text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">{vaultStats.cards} Cards</span>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-400">Compromised</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-500">{vaultStats.leaked}</div>
-            <p className="text-xs text-slate-500 mt-1">Accounts found in data breaches</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-400">Protection Status</CardTitle>
-            {isProtected ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <AlertTriangle className="h-4 w-4 text-yellow-500" />}
-          </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold ${isProtected ? 'text-green-500' : 'text-yellow-500'}`}>
-              {isProtected ? 'Active' : 'Inactive'}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">Real-time browser protection</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-          {/* Password Strength Analysis */}
-          <Card className="bg-slate-900 border-slate-800 col-span-2 lg:col-span-1">
-              <CardHeader>
-                  <CardTitle className="text-lg font-medium text-white">Password Strength Analysis</CardTitle>
-              </CardHeader>
-              <CardContent>
-                  <div className="h-[300px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={strengthData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" horizontal={false} />
-                              <XAxis type="number" stroke="#64748b" fontSize={12} />
-                              <YAxis dataKey="name" type="category" stroke="#64748b" fontSize={12} width={60} />
-                              <Tooltip 
-                                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }}
-                                  cursor={{ fill: '#1e293b', opacity: 0.4 }}
-                              />
-                              <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={32}>
-                                  {strengthData.map((entry, index) => (
-                                      <Cell key={`cell-${index}`} fill={entry.color} />
-                                  ))}
-                              </Bar>
-                          </BarChart>
-                      </ResponsiveContainer>
-                  </div>
-              </CardContent>
-          </Card>
-
-          {/* Breach Intelligence Trends */}
-          <Card className="bg-slate-900 border-slate-800 col-span-2 lg:col-span-1">
-              <CardHeader>
-                  <CardTitle className="text-lg font-medium text-white flex items-center gap-2">
-                      <BarChart3 className="h-5 w-5 text-blue-500" />
-                      Breach Intelligence Trends
-                  </CardTitle>
-                  <CardDescription>Detected leaks over time by category</CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <div className="h-[300px] w-full">
-                      {breachHistoryData.length > 0 ? (
-                          <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={breachHistoryData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-                                  <XAxis dataKey="date" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
-                                  <YAxis stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
-                                  <Tooltip 
-                                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }}
-                                      itemStyle={{ fontSize: '12px' }}
-                                      cursor={{ fill: '#1e293b', opacity: 0.4 }}
-                                  />
-                                  <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                                  <Bar dataKey="passwords" name="Passwords" stackId="a" fill="#ef4444" radius={[0, 0, 0, 0]} />
-                                  <Bar dataKey="emails" name="Emails" stackId="a" fill="#3b82f6" radius={[0, 0, 0, 0]} />
-                                  <Bar dataKey="usernames" name="Usernames" stackId="a" fill="#a855f7" radius={[0, 0, 0, 0]} />
-                                  <Bar dataKey="domains" name="Domains" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
-                                  <Bar dataKey="vaultLeaks" name="Vault Leaks" stackId="a" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                              </BarChart>
-                          </ResponsiveContainer>
-                      ) : (
-                          <div className="h-full flex flex-col items-center justify-center text-slate-500 border border-dashed border-slate-800 rounded-lg bg-slate-950/30">
-                              <BarChart3 className="h-10 w-10 mb-2 opacity-20" />
-                              <p>No breach history available yet.</p>
-                              <Button variant="link" onClick={() => onNavigate('breach-scan')} className="text-blue-500 h-auto p-0 mt-1">
-                                  Run a scan
-                              </Button>
-                          </div>
-                      )}
-                  </div>
-              </CardContent>
-          </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-          <div className="col-span-2 md:col-span-1">
-              <Card className="bg-slate-900 border-slate-800 h-full">
-                  <CardHeader>
-                      <CardTitle className="text-lg font-medium text-white">Quick Actions</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-4">
-                      <Button 
-                          variant="outline" 
-                          className="h-24 flex flex-col items-center justify-center gap-2 bg-slate-950 border-slate-800 hover:bg-slate-800 hover:text-white transition-all"
-                          onClick={() => onNavigate('vault', 'add')}
-                      >
-                          <Plus className="w-6 h-6 text-blue-500" />
-                          <span>Add Password</span>
-                      </Button>
-                      <Button 
-                          variant="outline" 
-                          className="h-24 flex flex-col items-center justify-center gap-2 bg-slate-950 border-slate-800 hover:bg-slate-800 hover:text-white transition-all"
-                          onClick={() => onNavigate('breach-scan')}
-                      >
-                          <Search className="w-6 h-6 text-purple-500" />
-                          <span>Check Breaches</span>
-                      </Button>
-                      <Button 
-                          variant="outline" 
-                          className="h-24 flex flex-col items-center justify-center gap-2 bg-slate-950 border-slate-800 hover:bg-slate-800 hover:text-white transition-all"
-                          onClick={() => setShowGenerator(true)}
-                      >
-                          <RefreshCw className="w-6 h-6 text-green-500" />
-                          <span>Generator</span>
-                      </Button>
-                      <Button 
-                          variant="outline" 
-                          className="h-24 flex flex-col items-center justify-center gap-2 bg-slate-950 border-slate-800 hover:bg-slate-800 hover:text-white transition-all"
-                          onClick={() => onNavigate('import')}
-                      >
-                          <Import className="w-6 h-6 text-indigo-500" />
-                          <span>Import CSV</span>
-                      </Button>
-                  </CardContent>
-              </Card>
-          </div>
-
-          <div className="col-span-2 md:col-span-1">
-              <Card className="bg-slate-900 border-slate-800 h-full">
-                  <CardHeader>
-                      <CardTitle className="text-lg font-medium text-white">Vault Summary</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                      <div className="space-y-4">
-                          <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2 text-slate-300">
-                                  <div className="p-1.5 bg-blue-500/10 rounded text-blue-400"><Key className="w-3 h-3" /></div>
-                                  <span className="text-sm">Logins</span>
-                              </div>
-                              <span className="font-mono text-white">{vaultStats.logins}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2 text-slate-300">
-                                  <div className="p-1.5 bg-purple-500/10 rounded text-purple-400"><CreditCard className="w-3 h-3" /></div>
-                                  <span className="text-sm">Cards</span>
-                              </div>
-                              <span className="font-mono text-white">{vaultStats.cards}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2 text-slate-300">
-                                  <div className="p-1.5 bg-green-500/10 rounded text-green-400"><MapPin className="w-3 h-3" /></div>
-                                  <span className="text-sm">Addresses</span>
-                              </div>
-                              <span className="font-mono text-white">{vaultStats.addresses}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2 text-slate-300">
-                                  <div className="p-1.5 bg-yellow-500/10 rounded text-yellow-400"><FileText className="w-3 h-3" /></div>
-                                  <span className="text-sm">Notes</span>
-                              </div>
-                              <span className="font-mono text-white">{vaultStats.notes}</span>
-                          </div>
-                      </div>
-                  </CardContent>
-              </Card>
-          </div>
-      </div>
-
-      <AlertDialog open={showUpgradeDialog} onOpenChange={setShowUpgradeDialog}>
-        <AlertDialogContent className="bg-slate-900 border-slate-800 text-white">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Upgrade to Pro</AlertDialogTitle>
-            <AlertDialogDescription className="text-slate-400">
-              You have reached the limit of 100 items for the free version. Upgrade to Pro for unlimited storage and advanced features.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="bg-slate-800 text-white hover:bg-slate-700 border-slate-700">Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-blue-600 hover:bg-blue-700" onClick={() => {
-                // @ts-ignore
-                window.electronAPI.openExternal('https://mzguard.com/pricing');
-            }}>Upgrade Now</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <PasswordGeneratorDialog open={showGenerator} onOpenChange={setShowGenerator} />
     </div>
   );
 }
 
-function PasswordGeneratorDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-    const [password, setPassword] = useState('');
-    const [length, setLength] = useState(16);
-    const [useSpecial, setUseSpecial] = useState(true);
-    const [useNumbers, setUseNumbers] = useState(true);
-    const [useCaps, setUseCaps] = useState(true);
-    const { toast } = useToast();
+function Donut({ parts, total }: { parts: { color: string; value: number }[]; total: number }) {
+  const length = 2 * Math.PI * 46;
+  let offset = 0;
+  return (
+    <div className="relative h-[132px] w-[132px] shrink-0">
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        {parts.filter((p) => p.value > 0).map((p) => {
+          const size = (p.value / Math.max(total, 1)) * length;
+          const arc = <circle key={p.color} cx="60" cy="60" r="46" fill="none" stroke={p.color} strokeWidth="15" strokeDasharray={`${Math.max(size - 2.5, 1)} ${length}`} strokeDashoffset={-offset} />;
+          offset += size;
+          return arc;
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="display text-2xl font-bold tabular-nums text-white">{total}</span>
+        <span className="text-[11px] text-slate-400">logins</span>
+      </div>
+    </div>
+  );
+}
 
-    const generate = () => {
-        const lower = 'abcdefghijklmnopqrstuvwxyz';
-        const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const nums = '0123456789';
-        const special = '!@#$%^&*()_+-=[]{}|;:,.<>?';
-        
-        let chars = lower;
-        if (useCaps) chars += upper;
-        if (useNumbers) chars += nums;
-        if (useSpecial) chars += special;
-        
-        if (!chars) chars = lower;
+export default function Dashboard({ onNavigate }: { onNavigate: Navigate }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [status, setStatus] = useState<{ protection?: any; backup?: any; config?: any }>({});
+  const [tab, setTab] = useState<Issue>('leaked');
+  const [generator, setGenerator] = useState(false);
 
-        let newPass = '';
-        for (let i = 0; i < length; i++) {
-            newPass += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        setPassword(newPass);
+  useEffect(() => {
+    const load = async () => {
+      const [items, protection, backup, config] = await Promise.all([api().listItems(), api().getProtectionStatus(), api().getBackupStatus(), api().getConfig()].map((p) => p.catch(() => null)));
+      setRows(Array.isArray(items) ? items : []);
+      setStatus({ protection, backup, config });
     };
+    load();
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
+  }, []);
 
-    useEffect(() => {
-        if (open) generate();
-    }, [open, length, useSpecial, useNumbers, useCaps]);
+  const data = useMemo(() => analyse(rows || []), [rows]);
+  if (!rows) return <div className="flex h-full items-center justify-center text-sm text-slate-500">Loading your vault…</div>;
 
-    const copyToClipboard = () => {
-        navigator.clipboard.writeText(password);
-        toast({ title: "Copied", description: "Password copied to clipboard" });
-        onOpenChange(false);
-    };
+  const { count, logins, score, reused } = data;
+  const total = logins.length;
+  const by: Record<Issue, number> = { leaked: count.leaked, weak: logins.filter((r) => r.level === 'weak').length, reused };
+  const current: Issue = by[tab] ? tab : (['leaked', 'weak', 'reused'] as Issue[]).find((i) => by[i]) || 'leaked';
+  const listed = logins.filter((r) => hasIssue(r, current)).sort((a, b) => b.leakCount - a.leakCount || a.title.localeCompare(b.title));
+  const next: Issue | null = by.leaked ? 'leaked' : by.weak ? 'weak' : by.reused ? 'reused' : null;
+  const gain = next === 'leaked' ? data.withoutLeaks : next === 'weak' ? data.withoutWeak : null;
+  const kinds = (type: Row['type']) => rows.filter((r) => r.type === type).length;
+  const isProtected = !!status.protection?.isProtected;
+  const scheduled = status.backup?.schedule && status.backup.schedule !== 'off';
 
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Password Generator</DialogTitle>
-                    <DialogDescription>Generate a strong, secure password.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-6 py-4">
-                    <div className="p-4 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between break-all">
-                        <span className="font-mono text-lg text-blue-400">{password}</span>
-                        <Button size="icon" variant="ghost" onClick={generate} className="hover:bg-slate-800 hover:text-white"><RefreshCw className="h-4 w-4" /></Button>
-                    </div>
-                    
-                    <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                            <Label>Length: {length}</Label>
-                            <input 
-                                type="range" 
-                                min="8" 
-                                max="64" 
-                                value={length} 
-                                onChange={(e) => setLength(parseInt(e.target.value))}
-                                className="w-1/2 accent-blue-500 h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                            />
-                        </div>
-                        
-                        <div className="flex items-center justify-between">
-                            <Label>Uppercase (A-Z)</Label>
-                            <Switch checked={useCaps} onCheckedChange={setUseCaps} />
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <Label>Numbers (0-9)</Label>
-                            <Switch checked={useNumbers} onCheckedChange={setUseNumbers} />
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <Label>Special Characters (!@#)</Label>
-                            <Switch checked={useSpecial} onCheckedChange={setUseSpecial} />
-                        </div>
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)} className="border-slate-700 hover:bg-slate-800 text-slate-300">Close</Button>
-                    <Button onClick={copyToClipboard} className="bg-blue-600 hover:bg-blue-700 text-white">
-                        <Copy className="w-4 h-4 mr-2" /> Copy Password
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
+  const safeguards = [
+    { icon: ShieldCheck, title: 'Browser protection', text: isProtected ? `${status.protection?.protectedFiles ?? 0} password files encrypted` : 'Browser password files are open', ok: isProtected, tab: 'protection' },
+    { icon: ScanSearch, title: 'Breach scan', text: status.config?.lastVaultScan ? `Last run ${ago(status.config.lastVaultScan).toLowerCase()}` : 'Never run on this vault', ok: !!status.config?.lastVaultScan, tab: 'breach-scan' },
+    { icon: HardDrive, title: 'Backup', text: status.backup?.lastBackup ? `Last copy ${ago(status.backup.lastBackup).toLowerCase()}${scheduled ? `, ${status.backup.schedule}` : ''}` : 'No backup yet', ok: !!status.backup?.lastBackup, tab: 'import' },
+    { icon: Clock, title: 'Auto-lock', text: `After ${status.config?.autoLockMinutes ?? 5} minutes of inactivity`, ok: true, tab: 'settings' },
+  ];
+
+  return (
+    <Page title="Dashboard" text={`${rows.length} items encrypted on this computer`}
+      actions={<><Btn onClick={() => setGenerator(true)}><Wand2 className="h-4 w-4" />Generator</Btn><Btn primary onClick={() => onNavigate('vault', { add: 'login' })}><Plus className="h-4 w-4" />Add item</Btn></>}>
+
+      <Hero className="p-7">
+        <div className="flex flex-wrap items-center gap-x-9 gap-y-6">
+          <Gauge score={score} />
+          <div className="min-w-[280px] max-w-[460px] flex-1">
+            <h3 className="display text-[27px] font-semibold leading-[1.15] text-white">
+              {score >= 80 ? 'Your passwords are in good shape' : score >= 50 ? 'A few fixes would make a big difference' : 'Your passwords need attention'}
+            </h3>
+            <p className="mt-2.5 text-[15px] leading-relaxed text-slate-300">
+              {next && gain ? <>Replacing {by[next] === 1 ? 'the' : `the ${by[next]}`} {next} password{by[next] === 1 ? '' : 's'} would raise your score from {score} to <strong className="font-semibold text-white">{gain}</strong>.</>
+                : next ? `${by[next]} logins share a password with another account.` : 'No leaked, weak or reused passwords found.'}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {next && <Btn primary onClick={() => onNavigate('vault', { filter: next })}>Review {next} passwords<ArrowRight className="h-4 w-4" /></Btn>}
+              <Btn onClick={() => onNavigate('breach-scan')}><ScanSearch className="h-4 w-4" />Scan for breaches</Btn>
+            </div>
+          </div>
+        </div>
+      </Hero>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Panel title="Fix these first" className="flex flex-col"
+          right={
+            <div className="flex rounded-[10px] bg-slate-950/60 p-1">
+              {(Object.keys(ISSUES) as Issue[]).map((i) => (
+                <button key={i} onClick={() => setTab(i)} disabled={!by[i]}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${current === i && by[i] ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}>
+                  {ISSUES[i].label} <span className="tabular-nums" style={{ color: ISSUES[i].color }}>{by[i]}</span>
+                </button>
+              ))}
+            </div>
+          }>
+          {listed.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-sm text-slate-400"><CheckCircle2 className="h-9 w-9 text-emerald-400" />Nothing to fix right now.</div>
+          ) : (
+            <>
+              <ul className="-mx-2 flex-1">
+                {listed.slice(0, 7).map((r) => (
+                  <li key={r.id}>
+                    <button onClick={() => onNavigate('vault', { id: r.id, filter: current })} className="list-row">
+                      <SiteIcon row={r} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-white">{r.title}</span>
+                        <span className="block truncate text-xs text-slate-400">{r.subtitle || 'No username'}</span>
+                      </span>
+                      <Tag color={ISSUES[current].color}>{current === 'leaked' && r.leakCount ? `Seen ${r.leakCount.toLocaleString('en-US')}×` : ISSUES[current].label}</Tag>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {listed.length > 7 && <button onClick={() => onNavigate('vault', { filter: current })} className="mt-3 flex items-center gap-1 self-start text-[13px] font-medium text-blue-400 hover:text-white">See all {listed.length}<ChevronRight className="h-4 w-4" /></button>}
+            </>
+          )}
+        </Panel>
+
+        <div className="flex flex-col gap-5">
+          <Panel title="Password strength">
+            <div className="flex items-center gap-6">
+              <Donut total={total} parts={LEVELS.map((l) => ({ color: l.color, value: count[l.key] }))} />
+              <ul className="flex-1 space-y-2.5">
+                {LEVELS.map((l) => (
+                  <li key={l.key} className="flex items-center gap-2.5 text-[13px]">
+                    <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: l.color }} />
+                    <span className="flex-1 text-slate-300">{l.label}</span>
+                    <span className="font-semibold tabular-nums text-white">{count[l.key]}</span>
+                    <span className="w-9 text-right tabular-nums text-slate-500">{total ? Math.round((count[l.key] / total) * 100) : 0}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Panel>
+          <Panel title="Safeguards" className="flex-1">
+            <ul className="-mx-2 -mb-2">
+              {safeguards.map(({ icon: Icon, title, text, ok, tab: target }) => (
+                <li key={title}>
+                  <button onClick={() => onNavigate(target)} className="list-row">
+                    <Icon className={`h-5 w-5 shrink-0 ${ok ? 'text-emerald-400' : 'text-amber-400'}`} />
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{title}</span><span className="block truncate text-xs text-slate-400">{text}</span></span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-600" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </div>
+      </div>
+
+      <section className="panel-card grid grid-cols-5 divide-x divide-slate-800">
+        {([[KeyRound, 'Logins', 'login'], [StickyNote, 'Secure notes', 'note'], [CreditCard, 'Cards', 'card'], [MapPin, 'Addresses', 'address'], [Wallet, 'Wallets', 'crypto']] as const).map(([Icon, label, type]) => (
+          <button key={type} onClick={() => onNavigate('vault', kinds(type) ? null : { add: type })} className="group flex items-center gap-3 px-4 py-4 text-left first:rounded-l-[14px] last:rounded-r-[14px] hover:bg-slate-800/40">
+            <Icon className="hidden h-5 w-5 shrink-0 text-blue-400 lg:block" />
+            <span><span className="display block text-xl font-semibold leading-tight tabular-nums text-white">{kinds(type)}</span><span className="text-xs text-slate-400">{label}</span></span>
+          </button>
+        ))}
+      </section>
+
+      <Generator open={generator} onOpenChange={setGenerator} />
+    </Page>
+  );
 }
