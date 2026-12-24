@@ -1,40 +1,30 @@
-<div align="center">
+# SecurePass360
 
-# SecurePass360 Pro - Anti-Infostealer Password Vault
+A local password manager for Windows with a Chrome extension. Built with Electron, React and TypeScript.
 
-**Isolated Desktop Credential Vault with Just-In-Time Decryption for Windows**
+## Features
 
-[![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#)
-[![Security](https://img.shields.io/badge/Defense-Anti--Infostealer-00f5d4?style=for-the-badge&labelColor=0f172a)](#)
-[![Website](https://img.shields.io/badge/SoftEdition-SecurePass360%20Pro-3b82f6?style=for-the-badge&labelColor=0f172a)](https://www.softedition.com/securepass360-pro-secure-password-vault-anti-stealer/)
+- Vault encrypted with AES-256-GCM, key derived from your master password with scrypt
+- Logins, cards, addresses, secure notes and wallets
+- Master password required to reveal or copy secrets; clipboard cleared after 30 seconds
+- Vault history with restore, and encrypted backups
+- Chrome extension over a paired, encrypted local channel; nothing is filled without your click
+- Breach check through Have I Been Pwned (only a partial hash is sent)
 
-</div>
+Data stays on your computer. No software can protect you from malware already running with your privileges.
 
----
+## Build
 
-## Overview
+Requires Windows and Node.js 18 or later.
 
-**SecurePass360 Pro** is a Windows password manager, specifically to defend against modern **infostealer malware** (such as RedLine, Raccoon, Lumma, and browser credential dumpers). Unlike browser-resident password managers that leave secrets exposed in predictable SQLite databases or unprotected memory, SecurePass360 Pro isolates credentials inside an encrypted desktop vault.
+```bash
+npm install
+npx vite build
+npx electron-builder --win --publish never
+```
 
----
+The browser import helper for Chrome's app-bound encryption is not included in this repository.
 
-## Screenshot
+## License
 
-<div align="center">
-  <img src="https://www.softedition.com/wp-content/uploads/2025/12/CitadelPass.png" alt="SecurePass360 Pro Interface" width="90%" />
-</div>
-
----
-
-## Security Architecture
-
-* **Anti-Infostealer Isolation:** Eliminates plaintext and easily decryptable browser-stored passwords targeted by commodity stealers.
-* **Just-In-Time (JIT) Decryption:** Secrets remain encrypted at rest and are decrypted only at the exact moment of use inside protected memory.
-* **Secure Browser Bridge:** Safely supplies credentials to web browsers without exposing the underlying master database.
-* **Local-First Control:** Keeps credential management under strict local ownership.
-
----
-
-## Releases & Download
-
-Download official packages from **[GitHub Releases](https://github.com/mzguardit/SecurePass360-Pro/releases)** or visit the [SoftEdition Official Page](https://www.softedition.com/securepass360-pro-secure-password-vault-anti-stealer/).
+[PolyForm Noncommercial 1.0.0](LICENSE). Source available: free for noncommercial use; commercial use requires written permission from MZGuard.

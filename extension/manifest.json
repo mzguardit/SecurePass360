@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "SecurePass360",
+  "version": "2.0.9",
+  "description": "Advanced password protection against Stealers & Malware. Requires desktop app for enhanced security.",
+  "homepage_url": "https://mzguard.com",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "theme.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "SecurePass360 - Password Manager"
+  },
+  "minimum_chrome_version": "88",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArCX7tQpIreGdhOdbD7orFwQcAldCR+SLJ61bi9ww67lirbd4YQSHpcmbRSk0flCvEz6xw2ayZcAsbi8YshjyOzKnzBG7xvlDAt+zbjp5WECNc9xPFnQIW/LgKBYItoJeY1kZUDZqRV6O+NiVfCy+Rdd4hiFQyxu9X+OpvQYKoAmRUnWYUI/yVvtaAOufWUNd5tW7xu9ZSGezRlmW2kqTBuej1Z2psQJs0tl9PsASF+PZ5tiNvT5K+HmaCNz4xKzug0qXVCPhG0J3yVH4KGeRNzHZoeyAoL3lHZa/1I4Z14tQHB+EN78EpltZqLjoQidllJFb+sn8Ie9E25VZlHjREwIDAQAB",
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "resources": [
+        "icon16.png",
+        "icon48.png",
+        "icon128.png"
+      ]
+    }
+  ]
+}
