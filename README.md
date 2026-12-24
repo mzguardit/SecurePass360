@@ -4,7 +4,7 @@
 
 <p align="center">A local-first password manager for Windows, with a companion Chrome extension.<br>Your vault stays on your computer. Every feature is free.</p>
 
-![SecurePass360 dashboard](docs/Screenshoot_2.9.png)
+![SecurePass360 dashboard](docs/SECUREPASS360.png)
 
 <sub>Screenshot from an earlier release; the current interface differs.</sub>
 
